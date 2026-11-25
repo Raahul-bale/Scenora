@@ -277,6 +277,7 @@ menuButton.addEventListener('click', () => {
   const opening = !nav.classList.contains('open');
   menuButton.setAttribute('aria-expanded', String(opening));
   menuButton.setAttribute('aria-label', opening ? 'Close menu' : 'Open menu');
+  menuButton.textContent = opening ? '×' : '☰';
   if (opening) {
     nav.classList.add('open');
     if (canAnimate) gsap.fromTo(nav, { opacity: 0, y: -7 }, { opacity: 1, y: 0, duration: .2, ease: 'power2.out', clearProps: 'transform,opacity' });
@@ -290,6 +291,7 @@ nav.querySelectorAll('a').forEach(link => link.addEventListener('click', () => {
   nav.classList.remove('open');
   menuButton.setAttribute('aria-expanded', 'false');
   menuButton.setAttribute('aria-label', 'Open menu');
+  menuButton.textContent = '☰';
 }));
 
 updateSavedCount();
