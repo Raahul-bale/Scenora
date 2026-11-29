@@ -1,5 +1,5 @@
 const events = [
-  { id: 'year-end', title: 'The Last Light: New Year’s Eve', category: 'Nightlife', tag: 'NYE SPECIAL', day: '31', month: 'DEC', date: 'December 31, 2026', time: '8:00 PM onwards', venue: 'Mumbai · Venue announcement soon', city: 'Mumbai', price: '₹1,499', search: 'new year eve nye countdown party music nightlife', description: 'Close out the year with a night made for the moment. Music, a midnight countdown and a room full of people ready for what comes next. Event details shown here are placeholders until confirmed.', art: 'nye' },
+  { id: 'year-end', title: 'The Last Light: New Year’s Eve', category: 'Nightlife', tag: 'NYE SPECIAL', day: '31', month: 'DEC', date: 'December 31, 2026', time: '8:00 PM onwards', venue: 'Mumbai', mapUrl: 'https://maps.app.goo.gl/CpCpe4vs36m2RDtn6', city: 'Mumbai', price: '₹1,499', search: 'new year eve nye countdown party music nightlife', description: 'Close out the year with a night made for the moment. Music, a midnight countdown and a room full of people ready for what comes next.', art: 'nye' },
   { id: 'after-hours', title: 'After Hours: House Sessions', category: 'Music', tag: 'LIVE MUSIC', day: '06', month: 'DEC', date: 'December 6, 2026', time: '7:30 PM', venue: 'Bandra, Mumbai', city: 'Mumbai', price: '₹799', search: 'house dj electronic music nightlife', description: 'A late-night gathering built around good sound, good energy and a dance floor that keeps moving.', art: 'house' },
   { id: 'table-talk', title: 'Table for Everyone', category: 'Food & drink', tag: 'FOOD & DRINK', day: '12', month: 'DEC', date: 'December 12, 2026', time: '6:00 PM', venue: 'Lower Parel, Mumbai', city: 'Mumbai', price: '₹1,200', search: 'dinner food community supper club', description: 'Come curious, leave with new favourites. A shared-table evening celebrating the many flavours of Mumbai.', art: 'table' },
   { id: 'open-air', title: 'Somewhere in the Sun', category: 'Experiences', tag: 'OUTDOORS', day: '14', month: 'DEC', date: 'December 14, 2026', time: '4:00 PM', venue: 'Juhu, Mumbai', city: 'Mumbai', price: '₹599', search: 'sunset outdoors beach wellness', description: 'An easy Sunday afternoon with open skies, a little movement and nowhere else you need to be.', art: 'sun' },
@@ -31,6 +31,7 @@ let activeEvent = null;
 let ticketQuantity = 1;
 
 function artwork(id) {
+  if (id === 'nye') return '<img class="event-art photo-art" src="assets/events/scenora-new-year-night-party.jpg" alt="Scenora New Year Night Party" />';
   const [a, b, c] = palettes[id];
   const words = { nye: 'MAKE IT COUNT', house: 'FEEL THE SOUND', table: 'PASS THE PLATE', sun: 'OUT OF OFFICE', film: 'LIGHTS DOWN', indie: 'TURN IT UP' };
   return `<svg class="event-art" viewBox="0 0 480 360" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g-${id}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${a}"/><stop offset=".52" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient><radialGradient id="r-${id}"><stop stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><rect width="480" height="360" fill="url(#g-${id})"/><circle cx="${id === 'table' ? 130 : 325}" cy="${id === 'nye' ? 135 : 110}" r="${id === 'nye' ? 108 : 82}" fill="url(#r-${id})" opacity=".8"/><path d="M0 286 Q105 194 210 280 T480 255 V360 H0Z" fill="${c}" opacity=".42"/><path d="M0 316 Q118 242 255 306 T480 286 V360 H0Z" fill="#17151c" opacity=".3"/><g fill="none" stroke="#fff" stroke-opacity=".36"><circle cx="240" cy="180" r="${id === 'nye' ? 130 : 150}"/><ellipse cx="240" cy="180" rx="210" ry="64" transform="rotate(-24 240 180)"/><ellipse cx="240" cy="180" rx="205" ry="56" transform="rotate(31 240 180)"/></g><g fill="#fff" opacity=".85"><circle cx="88" cy="96" r="2"/><circle cx="395" cy="72" r="3"/><circle cx="397" cy="224" r="2"/><circle cx="126" cy="230" r="2"/></g><text x="240" y="185" text-anchor="middle" fill="#fff" font-family="Manrope,sans-serif" font-weight="800" font-size="${id === 'nye' ? 26 : 21}" letter-spacing="3">${words[id]}</text></svg>`;
@@ -93,6 +94,9 @@ function openCheckout() {
   document.getElementById('checkoutEventTitle').textContent = activeEvent.title;
   document.getElementById('checkoutEventMeta').textContent = `${activeEvent.date} · ${activeEvent.venue} · ${ticketQuantity} ${ticketQuantity === 1 ? 'ticket' : 'tickets'}`;
   document.getElementById('checkoutTotal').textContent = `${formatRupees(unitPrice * ticketQuantity)} total`;
+  const checkoutMapLink = document.getElementById('checkoutMapLink');
+  checkoutMapLink.hidden = !activeEvent.mapUrl;
+  if (activeEvent.mapUrl) checkoutMapLink.href = activeEvent.mapUrl;
   const form = document.getElementById('checkoutForm');
   form.elements.name.value = guestDetails?.name || '';
   form.elements.email.value = guestDetails?.email || '';
@@ -210,7 +214,11 @@ function openEvent(id) {
   document.getElementById('dialogArt').innerHTML = artwork(event.art);
   document.getElementById('dialogCategory').textContent = `${event.category} · ${event.tag}`;
   document.getElementById('dialogTitle').textContent = event.title;
-  document.getElementById('dialogMeta').textContent = `${event.date} · ${event.time} · ${event.venue}`;
+  document.getElementById('dialogMeta').textContent = `${event.date} · ${event.time}`;
+  document.getElementById('dialogVenue').textContent = event.venue;
+  const mapLink = document.getElementById('dialogMapLink');
+  mapLink.hidden = !event.mapUrl;
+  if (event.mapUrl) mapLink.href = event.mapUrl;
   document.getElementById('dialogDescription').textContent = event.description;
   updateTicketTotal();
   showDialog(bookingDialog);
