@@ -1,4 +1,4 @@
-const { response, parse, env, db, rpc, hmac, equalHex } = require('./_shared');
+const { response, parse, env, db, rpc, hmac, equalHex, sendTicketEmail } = require('./_shared');
 exports.handler = async event => {
   if (event.httpMethod !== 'POST') return response(405, { error: 'Method not allowed.' }, { Allow: 'POST' });
   const { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } = parse(event);
@@ -13,6 +13,7 @@ exports.handler = async event => {
     if (!booking || Number(booking.amount_paise) !== Number(payment.amount)) return response(409, { error: 'Payment amount does not match this booking.' });
     const [ticket] = await rpc('confirm_booking', { oid: orderId, payment: paymentId });
     if (!ticket) return response(409, { error: 'Booking could not be confirmed.' });
-    return response(200, { bookingId: ticket.booking_id, ticketToken: ticket.ticket_token });
+    const emailSent = await sendTicketEmail(orderId).catch(() => false);
+    return response(200, { bookingId: ticket.booking_id, ticketToken: ticket.ticket_token, emailSent });
   } catch (error) { return response(409, { error: error.message || 'Booking confirmation failed.' }); }
 };

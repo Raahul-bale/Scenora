@@ -16,13 +16,15 @@ create table if not exists public.bookings (
  name text not null, email text not null, phone text not null, amount_paise integer not null check(amount_paise>=0),
  status text not null default 'creating' check(status in ('creating','pending','paid','expired','cancelled','refunded')),
  reservation_expires_at timestamptz not null default now()+interval '10 minutes', razorpay_order_id text unique,
- razorpay_payment_id text unique, ticket_token uuid unique default gen_random_uuid(), checked_in_at timestamptz, created_at timestamptz not null default now()
+ razorpay_payment_id text unique, ticket_token uuid unique default gen_random_uuid(), ticket_email_sent_at timestamptz,
+ checked_in_at timestamptz, created_at timestamptz not null default now()
 );
 create table if not exists public.payment_events (
  id bigserial primary key, provider_event_id text unique, booking_id uuid references public.bookings(id),
  event_type text not null, payload jsonb not null default '{}'::jsonb, created_at timestamptz not null default now()
 );
 create table if not exists public.organizers (user_id uuid primary key references auth.users(id) on delete cascade, created_at timestamptz not null default now());
+alter table public.bookings add column if not exists ticket_email_sent_at timestamptz;
 alter table public.events enable row level security;
 alter table public.pass_types enable row level security;
 alter table public.bookings enable row level security;
@@ -87,8 +89,9 @@ begin select pass_type_id into pid from bookings where id=bid; if not found then
  select * into b from bookings where id=bid for update;
  if found and b.status in ('creating','pending') then update bookings set status='cancelled' where id=b.id; update pass_types set reserved=greatest(0,reserved-b.quantity) where id=b.pass_type_id; end if;
 end $$;
-create or replace function public.get_ticket(token uuid) returns table(event_title text,starts_at timestamptz,venue text,map_url text,pass_name text,quantity integer,guest_count integer,guest_name text,checked_in boolean)
-language sql security definer set search_path=public as $$ select e.title,e.starts_at,e.venue,e.map_url,p.name,b.quantity,b.guest_count,b.name,b.checked_in_at is not null
+drop function if exists public.get_ticket(uuid);
+create function public.get_ticket(token uuid) returns table(booking_id uuid,event_title text,starts_at timestamptz,venue text,map_url text,pass_name text,quantity integer,guest_count integer,guest_name text,checked_in boolean)
+language sql security definer set search_path=public as $$ select b.id,e.title,e.starts_at,e.venue,e.map_url,p.name,b.quantity,b.guest_count,b.name,b.checked_in_at is not null
 from bookings b join events e on e.id=b.event_id join pass_types p on p.id=b.pass_type_id where b.ticket_token=token and b.status='paid' $$;
 create or replace function public.check_in_ticket(token uuid) returns table(result text,guest_name text,guest_count integer,pass_name text,event_title text)
 language plpgsql security definer set search_path=public as $$ declare b bookings%rowtype;

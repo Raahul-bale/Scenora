@@ -7,6 +7,7 @@ else fetch(`/api/ticket?token=${encodeURIComponent(token)}`).then(async response
   document.getElementById('pass').textContent = ticket.pass_name;
   document.getElementById('guest').textContent = ticket.guest_name;
   document.getElementById('venue').textContent = ticket.venue;
+  document.getElementById('ref').textContent = `SCEN-${ticket.booking_id.replaceAll('-', '').slice(0, 8).toUpperCase()}`;
   document.getElementById('group').textContent = `This pass admits ${ticket.guest_count} ${ticket.guest_count === 1 ? 'guest' : 'guests'}. Show this QR at the entrance.`;
   document.getElementById('map').hidden = !ticket.map_url; if (ticket.map_url) document.getElementById('map').href = ticket.map_url;
   new QRCode(document.getElementById('qr'), { text: location.href, width: 210, height: 210, correctLevel: QRCode.CorrectLevel.M });

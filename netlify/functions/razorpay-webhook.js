@@ -1,4 +1,4 @@
-const { response, env, db, rpc, hmac, equalHex } = require('./_shared');
+const { response, env, db, rpc, hmac, equalHex, sendTicketEmail } = require('./_shared');
 exports.handler = async event => {
   if (event.httpMethod !== 'POST') return response(405, { error: 'Method not allowed.' });
   try {
@@ -12,6 +12,7 @@ exports.handler = async event => {
         const [booking] = await db(`bookings?razorpay_order_id=eq.${encodeURIComponent(orderId)}&select=amount_paise`);
         if (!booking || Number(booking.amount_paise) !== Number(payment.amount) || payment.status !== 'captured') return response(400, { error: 'Payment does not match a booking.' });
         await rpc('confirm_booking', { oid: orderId, payment: paymentId });
+        if (!await sendTicketEmail(orderId)) return response(503, { error: 'Ticket email delivery is pending; retry this webhook.' });
       }
     }
     return response(200, { received: true });

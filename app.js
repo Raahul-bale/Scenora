@@ -278,7 +278,12 @@ document.getElementById('checkoutForm').addEventListener('submit', event => {
         try {
           const response = await fetch('/api/verify-payment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payment) }), verified = await response.json();
           if (!response.ok) throw new Error(verified.error || 'Payment confirmation is pending.');
-          closeDialog(document.getElementById('checkoutDialog'), () => { document.getElementById('ticketLink').href = `/ticket.html?token=${encodeURIComponent(verified.ticketToken)}`; showDialog(document.getElementById('ticketSuccessDialog')); });
+          closeDialog(document.getElementById('checkoutDialog'), () => {
+            document.getElementById('ticketLink').href = `/ticket.html?token=${encodeURIComponent(verified.ticketToken)}`;
+            document.getElementById('bookingReference').textContent = `SCEN-${verified.bookingId.replaceAll('-', '').slice(0, 8).toUpperCase()}`;
+            document.getElementById('ticketEmailStatus').textContent = verified.emailSent ? 'Your QR ticket has been emailed to you.' : 'Keep this page open and save the ticket now. We’ll email the QR as soon as delivery is available.';
+            showDialog(document.getElementById('ticketSuccessDialog'));
+          });
         } catch (verifyError) { error.textContent = verifyError.message; error.hidden = false; }
       } }).open();
     })

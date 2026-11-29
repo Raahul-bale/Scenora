@@ -16,7 +16,8 @@ Scenora is an event booking site for the December 31, 2026 Mumbai event. It incl
 1. Create a Supabase project and run [`supabase/schema.sql`](supabase/schema.sql) in its SQL Editor. The schema seeds the event and three pass types with `sales_enabled=false` and no capacities.
 2. Create a Supabase Auth user for each organizer, then add the user UUID in SQL: `insert into public.organizers(user_id) values ('AUTH_USER_UUID');`.
 3. In Razorpay, create API keys and a webhook pointing to `https://YOUR_SITE/.netlify/functions/razorpay-webhook`. Subscribe to `payment.captured`; set a webhook secret.
-4. In Netlify Site configuration → Environment variables, set:
+4. Create a Resend account, verify the sender domain, and select a sender address. Configure the ticket email variables below in Netlify. Sales stay closed until confirmation email delivery is configured.
+5. In Netlify Site configuration → Environment variables, set:
 
    - `SUPABASE_URL`
    - `SUPABASE_ANON_KEY`
@@ -24,8 +25,11 @@ Scenora is an event booking site for the December 31, 2026 Mumbai event. It incl
    - `RAZORPAY_KEY_ID`
    - `RAZORPAY_KEY_SECRET` (private; server functions only)
    - `RAZORPAY_WEBHOOK_SECRET` (private; server functions only)
+   - `RESEND_API_KEY` (private; server functions only)
+   - `TICKET_EMAIL_FROM` (verified sender name and address)
+   - `PUBLIC_SITE_URL` (final HTTPS Netlify or custom domain URL)
 
-5. Set each pass capacity and open the event only after the venue allotment is confirmed. For example, replace the capacities below with the actual amounts before running:
+6. Set each pass capacity and open the event only after the venue allotment is confirmed. For example, replace the capacities below with the actual amounts before running:
 
    ```sql
    update public.pass_types set capacity = 100 where id = 'general';
@@ -36,15 +40,15 @@ Scenora is an event booking site for the December 31, 2026 Mumbai event. It incl
 
    The amounts shown above are examples only. Keep `sales_enabled=false` until every tier has an approved capacity and Razorpay is ready to accept payments.
 
-6. Deploy the repository to Netlify. `netlify.toml` publishes the site and maps `/api/*` to server functions. Use `netlify dev` for local development; opening `index.html` directly will not run APIs.
-7. Organizer operations are at `/admin.html`. Use the Supabase Auth login account that was added to `public.organizers`. The device camera needs HTTPS permission for QR scanning; manual ticket token entry is available if scanning is unavailable.
+7. Deploy the repository to Netlify. `netlify.toml` publishes the site and maps `/api/*` to server functions. Use `netlify dev` for local development; opening `index.html` directly will not run APIs.
+8. Organizer operations are at `/admin.html`. Use the Supabase Auth login account that was added to `public.organizers`. The device camera needs HTTPS permission for QR scanning; manual ticket token entry is available if scanning is unavailable.
 
 ## Important setup details
 
 - Netlify Functions use the Supabase service role key, which bypasses row-level security. Keep it only in Netlify environment variables. Never put it in browser JavaScript.
 - The Supabase anon key is public and used only to sign organizers in. Organizer authorization is checked again by server functions.
 - Configure Razorpay webhook delivery after deploying so delayed payment confirmation still issues a valid ticket.
-- Customers receive the ticket link in the successful checkout screen. Email delivery, refunds, customer accounts, and multi-event administration are not included yet.
+- Customers receive a booking reference and QR link in checkout and an email confirmation through Resend. Resend idempotency keys prevent the payment callback and webhook from sending duplicate ticket emails. Refunds, customer accounts, and multi-event administration are not included yet.
 - Before live sales, review event rules, cancellation/refund terms, privacy copy, age restrictions, local event permissions, GST/tax handling, and Razorpay account onboarding for the organizer.
 
 ## Main files
