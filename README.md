@@ -29,6 +29,8 @@ Scenora is an event booking site focused on Hyderabad, starting with the Decembe
    - `TICKET_EMAIL_FROM` (verified sender name and address)
    - `PUBLIC_SITE_URL` (final HTTPS Netlify or custom domain URL)
 
+   For local development, copy `.env.example` to `.env` and fill in the values. The local `.env` is ignored by Git. Netlify does not receive that local file when you push; add the same values in Netlify’s environment-variable settings. The server uses built-in `fetch` and `crypto`, so no Razorpay SDK package is required.
+
 6. Set each pass capacity and open the event only after the venue allotment is confirmed. For example, replace the capacities below with the actual amounts before running:
 
    ```sql

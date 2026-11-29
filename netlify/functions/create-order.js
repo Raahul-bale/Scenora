@@ -8,11 +8,18 @@ exports.handler = async event => {
   try {
     const cfg = env(); if (!cfg.keyId || !cfg.keySecret) return response(503, { error: 'Checkout is not configured yet.' });
     const [hold] = await rpc('reserve_pass', { eid: 'year-end', pid: passType, qty: quantity, guests: guestCount, pname: name, pemail: email, pphone: phone });
+    if (!Number.isInteger(Number(hold?.amount_paise)) || Number(hold.amount_paise) < 100) {
+      await rpc('release_booking', { bid: hold.booking_id }).catch(() => {});
+      return response(400, { error: 'The payment amount must be at least ₹1.00.' });
+    }
     const orderRes = await fetch('https://api.razorpay.com/v1/orders', { method: 'POST', headers: { Authorization: `Basic ${Buffer.from(`${cfg.keyId}:${cfg.keySecret}`).toString('base64')}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: hold.amount_paise, currency: 'INR', receipt: String(hold.booking_id).replaceAll('-', '').slice(0, 40), notes: { booking_id: hold.booking_id } }) });
-    const order = await orderRes.json();
-    if (!orderRes.ok) { await rpc('release_booking', { bid: hold.booking_id }).catch(() => {}); return response(502, { error: 'Payment provider could not create checkout. Please try again.' }); }
+    const order = await orderRes.json().catch(() => ({}));
+    if (!orderRes.ok || !order.id || Number(order.amount) !== Number(hold.amount_paise) || order.currency !== 'INR') {
+      await rpc('release_booking', { bid: hold.booking_id }).catch(() => {});
+      return response(500, { error: 'Payment provider could not create checkout. Please try again.' });
+    }
     try { await rpc('set_booking_order', { bid: hold.booking_id, oid: order.id }); }
     catch (error) { await rpc('release_booking', { bid: hold.booking_id }).catch(() => {}); throw error; }
-    return response(200, { key: cfg.keyId, orderId: order.id, amount: order.amount, currency: order.currency, bookingId: hold.booking_id, name, email, phone });
-  } catch (error) { return response(400, { error: error.message || 'Could not start checkout.' }); }
+    return response(200, { key: cfg.keyId, order_id: order.id, amount: order.amount, currency: order.currency, bookingId: hold.booking_id, name, email, phone });
+  } catch (error) { return response(500, { error: error.message || 'Could not start checkout.' }); }
 };

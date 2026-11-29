@@ -310,7 +310,7 @@ document.getElementById('payButton').addEventListener('click', async () => {
     .then(async response => { const result = await response.json(); if (!response.ok) throw new Error(result.error || 'Could not start checkout.'); return result; })
     .then(async order => {
       if (!window.Razorpay) await new Promise((resolve, reject) => { const script = document.createElement('script'); script.src = 'https://checkout.razorpay.com/v1/checkout.js'; script.onload = resolve; script.onerror = () => reject(new Error('Secure checkout could not load.')); document.head.append(script); });
-      new Razorpay({ key: order.key, order_id: order.orderId, amount: order.amount, currency: order.currency, name: 'Scenora', description: activeEvent.title, prefill: { name: order.name, email: order.email, contact: order.phone }, theme: { color: '#f49b84' }, modal: { ondismiss: () => { button.disabled = false; button.innerHTML = 'Pay securely <span>→</span>'; setCheckoutStep('review'); } }, handler: async payment => {
+      const checkout = new Razorpay({ key: order.key, order_id: order.order_id, amount: order.amount, currency: order.currency, name: 'Scenora', description: activeEvent.title, prefill: { name: order.name, email: order.email, contact: order.phone }, theme: { color: '#f49b84' }, modal: { ondismiss: () => { button.disabled = false; button.innerHTML = 'Pay securely <span>→</span>'; setCheckoutStep('review'); } }, handler: async payment => {
         try {
           const response = await fetch('/api/verify-payment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payment) }), verified = await response.json();
           if (!response.ok) throw new Error(verified.error || 'Payment confirmation is pending.');
@@ -321,7 +321,12 @@ document.getElementById('payButton').addEventListener('click', async () => {
             showDialog(document.getElementById('ticketSuccessDialog'));
           });
         } catch (verifyError) { error.textContent = verifyError.message; error.hidden = false; button.disabled = false; setCheckoutStep('review'); }
-      } }).open();
+      } });
+      checkout.on('payment.failed', failure => {
+        error.textContent = failure?.error?.description || 'Payment failed or was cancelled. No ticket has been issued. You can review your details and try again.';
+        error.hidden = false; button.disabled = false; button.innerHTML = 'Pay securely <span>→</span>'; setCheckoutStep('review');
+      });
+      checkout.open();
     })
     .catch(orderError => { error.textContent = orderError.message; error.hidden = false; button.disabled = false; setCheckoutStep('review'); })
     .finally(() => { if (salesEnabled && checkoutStep !== 'payment') { button.disabled = false; button.innerHTML = 'Pay securely <span>→</span>'; } });
