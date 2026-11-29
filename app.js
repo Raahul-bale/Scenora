@@ -1,5 +1,5 @@
 const events = [
-  { id: 'year-end', title: 'The Last Light: New Year’s Eve', category: 'Nightlife', tag: 'NYE SPECIAL', day: '31', month: 'DEC', date: 'December 31, 2026', time: '8:00 PM onwards', venue: 'Mumbai', mapUrl: 'https://maps.app.goo.gl/CpCpe4vs36m2RDtn6', city: 'Mumbai', price: '₹1,499', search: 'new year eve nye countdown party music nightlife', description: 'Close out the year with a night made for the moment. Music, a midnight countdown and a room full of people ready for what comes next.', art: 'nye' },
+  { id: 'year-end', title: 'The Last Light: New Year’s Eve', category: 'Nightlife', tag: 'NYE SPECIAL', day: '31', month: 'DEC', date: 'December 31, 2026', time: '8:00 PM onwards', venue: 'Mumbai', mapUrl: 'https://maps.app.goo.gl/CpCpe4vs36m2RDtn6', city: 'Mumbai', price: '₹900', ticketTypes: [{ id: 'general', name: 'General Pass', price: 900 }, { id: 'vip', name: 'VIP Pass', price: 1200 }, { id: 'vvip', name: 'VVIP Pass', price: 1800 }], search: 'new year eve nye countdown party music nightlife', description: 'Close out the year with a night made for the moment. Music, a midnight countdown and a room full of people ready for what comes next.', art: 'nye' },
   { id: 'after-hours', title: 'After Hours: House Sessions', category: 'Music', tag: 'LIVE MUSIC', day: '06', month: 'DEC', date: 'December 6, 2026', time: '7:30 PM', venue: 'Bandra, Mumbai', city: 'Mumbai', price: '₹799', search: 'house dj electronic music nightlife', description: 'A late-night gathering built around good sound, good energy and a dance floor that keeps moving.', art: 'house' },
   { id: 'table-talk', title: 'Table for Everyone', category: 'Food & drink', tag: 'FOOD & DRINK', day: '12', month: 'DEC', date: 'December 12, 2026', time: '6:00 PM', venue: 'Lower Parel, Mumbai', city: 'Mumbai', price: '₹1,200', search: 'dinner food community supper club', description: 'Come curious, leave with new favourites. A shared-table evening celebrating the many flavours of Mumbai.', art: 'table' },
   { id: 'open-air', title: 'Somewhere in the Sun', category: 'Experiences', tag: 'OUTDOORS', day: '14', month: 'DEC', date: 'December 14, 2026', time: '4:00 PM', venue: 'Juhu, Mumbai', city: 'Mumbai', price: '₹599', search: 'sunset outdoors beach wellness', description: 'An easy Sunday afternoon with open skies, a little movement and nowhere else you need to be.', art: 'sun' },
@@ -28,6 +28,7 @@ let savedEvents = Array.isArray(storedSaved) ? storedSaved.filter(id => events.s
 let guestDetails = readStorage('scenora-guest', null);
 if (!guestDetails || typeof guestDetails.name !== 'string' || !guestDetails.name.trim() || typeof guestDetails.email !== 'string' || !guestDetails.email.trim()) guestDetails = null;
 let activeEvent = null;
+let activeTicketType = null;
 let ticketQuantity = 1;
 
 function artwork(id) {
@@ -49,10 +50,14 @@ function updateSavedCount() {
   document.querySelector('.saved-filter').setAttribute('aria-label', `Show saved events, ${count} saved`);
 }
 function formatRupees(value) { return `₹${new Intl.NumberFormat('en-IN').format(value)}`; }
+function getTicketTypes(event) {
+  if (event.ticketTypes?.length) return event.ticketTypes;
+  return [{ id: 'general', name: 'General Pass', price: Number(event.price.replace(/[^\d]/g, '')) }];
+}
 function updateTicketTotal() {
   if (!activeEvent) return;
-  const unitPrice = Number(activeEvent.price.replace(/[^\d]/g, ''));
-  document.getElementById('dialogPrice').textContent = `${formatRupees(unitPrice * ticketQuantity)} total`;
+  const pass = getTicketTypes(activeEvent).find(item => item.id === activeTicketType) || getTicketTypes(activeEvent)[0];
+  document.getElementById('dialogPrice').textContent = pass.price == null ? 'Price TBA' : `${formatRupees(pass.price * ticketQuantity)} total`;
   document.getElementById('ticketQuantity').textContent = ticketQuantity;
   document.getElementById('ticketMinus').disabled = ticketQuantity <= 1;
   document.getElementById('ticketPlus').disabled = ticketQuantity >= 10;
@@ -90,10 +95,10 @@ function showNotice(title, copy) {
 
 function openCheckout() {
   if (!activeEvent) return;
-  const unitPrice = Number(activeEvent.price.replace(/[^\d]/g, ''));
+  const pass = getTicketTypes(activeEvent).find(item => item.id === activeTicketType) || getTicketTypes(activeEvent)[0];
   document.getElementById('checkoutEventTitle').textContent = activeEvent.title;
-  document.getElementById('checkoutEventMeta').textContent = `${activeEvent.date} · ${activeEvent.venue} · ${ticketQuantity} ${ticketQuantity === 1 ? 'ticket' : 'tickets'}`;
-  document.getElementById('checkoutTotal').textContent = `${formatRupees(unitPrice * ticketQuantity)} total`;
+  document.getElementById('checkoutEventMeta').textContent = `${activeEvent.date} · ${pass.name} × ${ticketQuantity} · ${activeEvent.venue}`;
+  document.getElementById('checkoutTotal').textContent = pass.price == null ? 'Price to be announced' : `${formatRupees(pass.price * ticketQuantity)} total`;
   const checkoutMapLink = document.getElementById('checkoutMapLink');
   checkoutMapLink.hidden = !activeEvent.mapUrl;
   if (activeEvent.mapUrl) checkoutMapLink.href = activeEvent.mapUrl;
@@ -211,6 +216,9 @@ function openEvent(id) {
   if (!event) return;
   activeEvent = event;
   ticketQuantity = 1;
+  const ticketTypes = getTicketTypes(event);
+  activeTicketType = ticketTypes[0].id;
+  document.getElementById('ticketOptions').innerHTML = ticketTypes.map((pass, index) => `<button type="button" class="ticket-option${index === 0 ? ' selected' : ''}" data-ticket-type="${pass.id}" aria-pressed="${index === 0}"><span><strong>${pass.name}</strong><small>Event entry pass</small></span><strong>${pass.price == null ? 'Price TBA' : formatRupees(pass.price)}</strong></button>`).join('');
   document.getElementById('dialogArt').innerHTML = artwork(event.art);
   document.getElementById('dialogCategory').textContent = `${event.category} · ${event.tag}`;
   document.getElementById('dialogTitle').textContent = event.title;
@@ -251,6 +259,17 @@ document.querySelectorAll('.city-option').forEach(button => {
 });
 document.getElementById('currentCity').textContent = currentCity;
 document.getElementById('checkoutButton').addEventListener('click', openCheckout);
+document.getElementById('ticketOptions').addEventListener('click', event => {
+  const option = event.target.closest('.ticket-option');
+  if (!option) return;
+  activeTicketType = option.dataset.ticketType;
+  document.querySelectorAll('.ticket-option').forEach(button => {
+    const selected = button === option;
+    button.classList.toggle('selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  });
+  updateTicketTotal();
+});
 document.getElementById('ticketMinus').addEventListener('click', () => { ticketQuantity = Math.max(1, ticketQuantity - 1); updateTicketTotal(); });
 document.getElementById('ticketPlus').addEventListener('click', () => { ticketQuantity = Math.min(10, ticketQuantity + 1); updateTicketTotal(); });
 document.getElementById('guestForm').addEventListener('submit', event => {

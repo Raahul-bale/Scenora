@@ -130,6 +130,14 @@ h1, h2, p { margin-top: 0; }
 .location-row a { color: #8b4d47; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .dialog-content > p:not(.dialog-meta) { font-size: 12px; color: #68636c; line-height: 1.7; margin: 22px 0; }
 .ticket-row { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 16px 0; display: flex; align-items: center; justify-content: space-between; font-size: 12px; }
+.ticket-picker { display: grid; gap: 8px; margin: 20px 0 0; }
+.ticket-option { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; width: 100%; padding: 11px 13px; border: 1px solid var(--line); border-radius: 3px; background: transparent; color: var(--ink); text-align: left; cursor: pointer; transition: border-color .18s, background .18s, box-shadow .18s; }
+.ticket-option:hover { border-color: #bfaeaa; }
+.ticket-option.selected { border-color: var(--ink); background: #f7f2ec; box-shadow: inset 3px 0 0 var(--coral); }
+.ticket-option > span { display: grid; gap: 4px; }
+.ticket-option strong { font-size: 12px; }
+.ticket-option small { color: var(--muted); font-size: 10px; font-weight: 400; }
+.ticket-option > strong { text-align: right; white-space: nowrap; }
 .ticket-row small { display: block; color: #8e8992; margin-top: 5px; font-size: 10px; }
 .ticket-controls { display: flex; align-items: center; gap: 18px; }
 .quantity-control { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 999px; padding: 4px; }
@@ -308,6 +316,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .dialog-content .location-row { margin: -9px 0 14px; font-size: 12px; }
   .dialog-content > p:not(.dialog-meta) { font-size: 13px; line-height: 1.6; margin: 15px 0; }
   .ticket-row { display: grid; grid-template-columns: 1fr; gap: 12px; padding: 13px 0; }
+  .ticket-picker { gap: 7px; margin-top: 15px; }
+  .ticket-option { min-height: 54px; padding: 9px 11px; }
+  .ticket-option strong { font-size: 11px; }
   .ticket-controls { width: 100%; justify-content: space-between; }
   .quantity-control { gap: 9px; }
   .quantity-control button { width: 36px; height: 36px; }

@@ -95,7 +95,8 @@
         <p class="dialog-meta" id="dialogMeta"></p>
         <p class="location-row"><span id="dialogVenue"></span><a id="dialogMapLink" href="#" target="_blank" rel="noopener noreferrer" hidden>View location ↗</a></p>
         <p id="dialogDescription"></p>
-        <div class="ticket-row"><div><strong>General admission</strong><small>One person · Entry pass</small></div><div class="ticket-controls"><strong id="dialogPrice"></strong><div class="quantity-control"><button id="ticketMinus" type="button" aria-label="Remove one ticket">−</button><output id="ticketQuantity" aria-live="polite">1</output><button id="ticketPlus" type="button" aria-label="Add one ticket">+</button></div></div></div>
+        <div class="ticket-picker" id="ticketOptions" role="group" aria-label="Choose a pass"></div>
+        <div class="ticket-row"><strong>Quantity</strong><div class="ticket-controls"><strong id="dialogPrice"></strong><div class="quantity-control"><button id="ticketMinus" type="button" aria-label="Remove one ticket">−</button><output id="ticketQuantity" aria-live="polite">1</output><button id="ticketPlus" type="button" aria-label="Add one ticket">+</button></div></div></div>
         <button class="button button-coral dialog-book" id="checkoutButton" type="button">Continue to booking <span>→</span></button>
         <small class="demo-note">Booking and payment will be enabled when Scenora’s checkout is connected.</small>
       </div>
