@@ -1,5 +1,5 @@
 const events = [
-  { id: 'year-end', title: 'The Last Light: New Year’s Eve', category: 'Nightlife', tag: 'NYE SPECIAL', day: '31', month: 'DEC', date: 'December 31, 2026', time: '8:00 PM onwards', venue: 'Mumbai', mapUrl: 'https://maps.app.goo.gl/CpCpe4vs36m2RDtn6', city: 'Mumbai', price: '₹900', ticketTypes: [{ id: 'general', name: 'General Pass', price: 900 }, { id: 'vip', name: 'VIP Pass', price: 1200 }, { id: 'vvip', name: 'VVIP Pass', price: 1800 }], search: 'new year eve nye countdown party music nightlife', description: 'Close out the year with a night made for the moment. Music, a midnight countdown and a room full of people ready for what comes next.', art: 'nye' }
+  { id: 'year-end', title: 'The Last Light: New Year’s Eve', category: 'Nightlife', tag: 'NYE SPECIAL', day: '31', month: 'DEC', date: 'December 31, 2026', time: '8:00 PM onwards', venue: 'Hyderabad', mapUrl: 'https://maps.app.goo.gl/CpCpe4vs36m2RDtn6', city: 'Hyderabad', price: '₹900', ticketTypes: [{ id: 'general', name: 'General Pass', price: 900 }, { id: 'vip', name: 'VIP Pass', price: 1200 }, { id: 'vvip', name: 'VVIP Pass', price: 1800 }], search: 'new year eve nye countdown party music nightlife hyderabad', description: 'Close out the year with a night made for the moment. Music, a midnight countdown and a room full of people ready for what comes next.', art: 'nye' }
 ];
 
 const motionOK = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -11,8 +11,8 @@ function readStorage(key, fallback) {
   catch { return fallback; }
 }
 function writeStorage(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Storage can be unavailable in private browsing. */ } }
-const storedCity = readStorage('scenora-city', 'Mumbai');
-let currentCity = ['Mumbai', 'All cities'].includes(storedCity) ? storedCity : 'Mumbai';
+const storedCity = readStorage('scenora-city', 'Hyderabad');
+let currentCity = ['Hyderabad', 'All cities'].includes(storedCity) ? storedCity : 'Hyderabad';
 const storedSaved = readStorage('scenora-saved', []);
 let savedEvents = Array.isArray(storedSaved) ? storedSaved.filter(id => events.some(event => event.id === id)) : [];
 let guestDetails = readStorage('scenora-guest', null);

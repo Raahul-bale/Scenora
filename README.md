@@ -1,6 +1,6 @@
 # Scenora
 
-Scenora is an event booking site for the December 31, 2026 Mumbai event. It includes a public event page, single group pass checkout, Razorpay payment verification, private QR ticket pages, and an organizer dashboard for bookings and one-time door check-in.
+Scenora is an event booking site focused on Hyderabad, starting with the December 31, 2026 New Year’s Eve event. It includes a public event page, single group pass checkout, Razorpay payment verification, private QR ticket pages, and an organizer dashboard for bookings and one-time door check-in.
 
 ## Current behavior
 

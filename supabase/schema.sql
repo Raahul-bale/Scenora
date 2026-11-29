@@ -2,7 +2,7 @@
 create extension if not exists pgcrypto;
 create table if not exists public.events (
  id text primary key, title text not null, starts_at timestamptz not null, venue text not null,
- city text not null default 'Mumbai', map_url text, sales_enabled boolean not null default false
+ city text not null default 'Hyderabad', map_url text, sales_enabled boolean not null default false
 );
 create table if not exists public.pass_types (
  id text primary key, event_id text not null references public.events(id) on delete cascade,
@@ -32,7 +32,7 @@ alter table public.payment_events enable row level security;
 alter table public.organizers enable row level security;
 revoke all on public.events,public.pass_types,public.bookings,public.payment_events,public.organizers from anon,authenticated;
 insert into public.events(id,title,starts_at,venue,city,map_url,sales_enabled) values
- ('year-end','The Last Light: New Year’s Eve','2026-12-31 20:00:00+05:30','Mumbai','Mumbai','https://maps.app.goo.gl/CpCpe4vs36m2RDtn6',false)
+ ('year-end','The Last Light: New Year’s Eve','2026-12-31 20:00:00+05:30','Hyderabad','Hyderabad','https://maps.app.goo.gl/CpCpe4vs36m2RDtn6',false)
 on conflict(id) do update set title=excluded.title,starts_at=excluded.starts_at,venue=excluded.venue,city=excluded.city,map_url=excluded.map_url;
 insert into public.pass_types(id,event_id,name,price_paise,capacity) values
  ('general','year-end','General Pass',90000,null),('vip','year-end','VIP Pass',120000,null),('vvip','year-end','VVIP Pass',180000,null)
