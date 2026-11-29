@@ -7,6 +7,11 @@ exports.handler = async event => {
   if (name.length < 2 || name.length > 60 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^[0-9+ ()-]{8,16}$/.test(phone) || !['general','vip','vvip'].includes(passType) || quantity !== 1 || !Number.isInteger(guestCount) || guestCount < 1 || guestCount > 30) return response(400, { error: 'Check your name, email, mobile number and group size.' });
   try {
     const cfg = env(); if (!cfg.keyId || !cfg.keySecret) return response(503, { error: 'Checkout is not configured yet.' });
+    const testKey = cfg.keyId.startsWith('rzp_test_'), liveKey = cfg.keyId.startsWith('rzp_live_');
+    const [eventConfig] = await db('events?id=eq.year-end&select=title,sales_enabled');
+    const testEvent = Boolean(eventConfig?.title?.startsWith('[TEST]'));
+    if (!eventConfig?.sales_enabled || (testKey && !testEvent) || (liveKey && testEvent) || (!testKey && !liveKey)) return response(403, { error: 'Checkout is not enabled for this event/payment mode.' });
+    if (liveKey && (!cfg.webhookSecret || !cfg.resendKey || !cfg.emailFrom || !cfg.siteUrl)) return response(503, { error: 'Live checkout is missing its webhook or ticket-email configuration.' });
     const [hold] = await rpc('reserve_pass', { eid: 'year-end', pid: passType, qty: quantity, guests: guestCount, pname: name, pemail: email, pphone: phone });
     if (cfg.keyId.startsWith('rzp_test_')) {
       try { await db('payment_events', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ provider_event_id: `test-order-${hold.booking_id}`, booking_id: hold.booking_id, event_type: 'test_order_created', payload: { test_mode: true } }) }); }

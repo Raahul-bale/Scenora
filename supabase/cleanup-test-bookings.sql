@@ -34,6 +34,6 @@ delete from public.bookings
 where id in (select booking_id from scenora_test_bookings);
 
 -- Leave the event closed. Set the real capacities and re-open sales only after test cleanup.
-update public.events set sales_enabled = false where id = 'year-end';
+update public.events set sales_enabled = false, title = 'The Last Light: New Year’s Eve' where id = 'year-end';
 
 commit;
