@@ -11,13 +11,13 @@ async function api(path, options = {}) {
 }
 async function loadDashboard() {
   const { bookings } = await api('admin-bookings');
-  const paid = bookings.filter(row => row.status === 'paid');
+  const paid = bookings.filter(row => row.status === 'paid' && !row.test_mode);
   $('#paidCount').textContent = paid.length;
   $('#guestCount').textContent = paid.reduce((n, row) => n + row.guest_count, 0);
   $('#checkedCount').textContent = paid.filter(row => row.checked_in_at).length;
-  $('#pendingCount').textContent = bookings.filter(row => row.status === 'pending').length;
+  $('#pendingCount').textContent = bookings.filter(row => row.status === 'pending' && !row.test_mode).length;
   const names = { general: 'General', vip: 'VIP', vvip: 'VVIP' };
-  $('#bookingRows').innerHTML = bookings.map(row => `<tr><td>${escapeHtml(row.name)}<br><small>${escapeHtml(row.email)}</small></td><td>${names[row.pass_type_id] || escapeHtml(row.pass_type_id)}</td><td>${row.guest_count} guest${row.guest_count === 1 ? '' : 's'}</td><td>₹${(row.amount_paise / 100).toLocaleString('en-IN')}</td><td>${row.status}</td><td>${row.checked_in_at ? 'Admitted' : '—'}</td></tr>`).join('');
+  $('#bookingRows').innerHTML = bookings.map(row => `<tr><td>${row.test_mode ? '<b class="bad">TEST</b> · ' : ''}${escapeHtml(row.name)}<br><small>${escapeHtml(row.email)}</small></td><td>${names[row.pass_type_id] || escapeHtml(row.pass_type_id)}</td><td>${row.guest_count} guest${row.guest_count === 1 ? '' : 's'}</td><td>₹${(row.amount_paise / 100).toLocaleString('en-IN')}</td><td>${row.status}</td><td>${row.checked_in_at ? 'Admitted' : '—'}</td></tr>`).join('');
   $('#loginPanel').hidden = true; $('#dashboard').hidden = false; $('#signOut').hidden = false;
   startScanner();
 }
@@ -47,7 +47,7 @@ $('#scanForm').addEventListener('submit', async event => {
   event.preventDefault(); const token = event.currentTarget.elements.token.value.trim();
   try {
     const result = await api('check-in', { method: 'POST', body: JSON.stringify({ token }) });
-    const copy = { checked_in: `Admitted: ${result.guest_name} · ${result.guest_count} guest(s) · ${result.pass_name}`, already_used: 'This ticket has already been checked in.', unpaid: 'Payment is not confirmed for this ticket.', invalid: 'Ticket not found.' };
+    const copy = { checked_in: `Admitted: ${result.guest_name} · ${result.guest_count} guest(s) · ${result.pass_name}`, already_used: 'This ticket has already been checked in.', unpaid: 'Payment is not confirmed for this ticket.', invalid: 'Ticket not found.', test_ticket: 'Test ticket only. It is not valid for event entry.' };
     $('#message').textContent = copy[result.result] || 'Ticket status could not be confirmed.';
     $('#message').className = result.result === 'checked_in' ? 'ok' : 'bad';
     if (result.result === 'checked_in') await loadDashboard();

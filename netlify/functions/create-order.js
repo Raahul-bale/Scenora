@@ -1,4 +1,4 @@
-const { response, parse, env, rpc } = require('./_shared');
+const { response, parse, env, db, rpc } = require('./_shared');
 exports.handler = async event => {
   if (event.httpMethod !== 'POST') return response(405, { error: 'Method not allowed.' }, { Allow: 'POST' });
   const body = parse(event);
@@ -8,6 +8,10 @@ exports.handler = async event => {
   try {
     const cfg = env(); if (!cfg.keyId || !cfg.keySecret) return response(503, { error: 'Checkout is not configured yet.' });
     const [hold] = await rpc('reserve_pass', { eid: 'year-end', pid: passType, qty: quantity, guests: guestCount, pname: name, pemail: email, pphone: phone });
+    if (cfg.keyId.startsWith('rzp_test_')) {
+      try { await db('payment_events', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ provider_event_id: `test-order-${hold.booking_id}`, booking_id: hold.booking_id, event_type: 'test_order_created', payload: { test_mode: true } }) }); }
+      catch (error) { await rpc('release_booking', { bid: hold.booking_id }).catch(() => {}); throw error; }
+    }
     if (!Number.isInteger(Number(hold?.amount_paise)) || Number(hold.amount_paise) < 100) {
       await rpc('release_booking', { bid: hold.booking_id }).catch(() => {});
       return response(400, { error: 'The payment amount must be at least ₹1.00.' });

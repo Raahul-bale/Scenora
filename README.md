@@ -52,6 +52,7 @@ Scenora is an event booking site focused on Hyderabad, starting with the Decembe
 - Configure Razorpay webhook delivery after deploying so delayed payment confirmation still issues a valid ticket.
 - Customers receive a booking reference and QR link in checkout and an email confirmation through Resend. Resend idempotency keys prevent the payment callback and webhook from sending duplicate ticket emails. Refunds, customer accounts, and multi-event administration are not included yet.
 - Before live sales, review event rules, cancellation/refund terms, privacy copy, age restrictions, local event permissions, GST/tax handling, and Razorpay account onboarding for the organizer.
+- Test payments created with an `rzp_test_` key are tagged in `payment_events`, excluded from paid/guest totals in the organizer dashboard, and rejected by door check-in. Before live launch, run [`supabase/cleanup-test-bookings.sql`](supabase/cleanup-test-bookings.sql), configure real tier capacities and live credentials, and keep sales closed until ready.
 
 ## Main files
 

@@ -20,6 +20,7 @@ if (!guestDetails || typeof guestDetails.name !== 'string' || !guestDetails.name
 let activeEvent = null;
 let activeTicketType = null;
 let salesEnabled = false;
+let paymentTestMode = false;
 let checkoutStep = 'details';
 
 function artwork() { return '<img class="event-art photo-art" src="assets/events/scenora-new-year-night-party.jpg" alt="Scenora New Year Night Party" />'; }
@@ -44,11 +45,14 @@ function updateTicketTotal() {
   if (!activeEvent) return;
   const pass = getTicketTypes(activeEvent).find(item => item.id === activeTicketType) || getTicketTypes(activeEvent)[0];
   document.getElementById('dialogPrice').textContent = pass.price == null ? 'Price TBA' : formatRupees(pass.price);
-  document.getElementById('salesNote').textContent = salesEnabled ? 'One pass includes one group QR. Add your group size at checkout.' : 'Bookings opening soon. Follow Scenora for updates.';
+  document.getElementById('salesNote').textContent = paymentTestMode && salesEnabled ? 'TEST CHECKOUT ONLY · No real charge or valid event-entry ticket.' : salesEnabled ? 'One pass includes one group QR. Add your group size at checkout.' : 'Bookings opening soon. Follow Scenora for updates.';
   const payButton = document.getElementById('payButton');
   if (payButton) { payButton.disabled = !salesEnabled; payButton.innerHTML = salesEnabled ? 'Pay securely <span>→</span>' : 'Sales opening soon'; }
   const salesClosedNote = document.getElementById('salesClosedNote');
-  if (salesClosedNote) salesClosedNote.hidden = salesEnabled;
+  if (salesClosedNote) {
+    salesClosedNote.textContent = paymentTestMode && salesEnabled ? 'TEST MODE · No real charge is made. Test QR tickets are not valid for event entry.' : 'Ticket sales haven’t opened yet. Your details haven’t been submitted or saved. Check back when sales are live.';
+    salesClosedNote.hidden = salesEnabled && !paymentTestMode;
+  }
 }
 function updateGuestDetails() {
   const label = document.getElementById('signInLabel');
@@ -95,7 +99,8 @@ function openCheckout() {
   form.elements.email.value = guestDetails?.email || '';
   setCheckoutStep('details');
   document.getElementById('checkoutError').hidden = true;
-  document.getElementById('salesClosedNote').hidden = salesEnabled;
+  document.getElementById('salesClosedNote').textContent = paymentTestMode && salesEnabled ? 'TEST MODE · No real charge is made. Test QR tickets are not valid for event entry.' : 'Ticket sales haven’t opened yet. Your details haven’t been submitted or saved. Check back when sales are live.';
+  document.getElementById('salesClosedNote').hidden = salesEnabled && !paymentTestMode;
   document.getElementById('payButton').disabled = !salesEnabled;
   document.getElementById('payButton').innerHTML = salesEnabled ? 'Pay securely <span>→</span>' : 'Sales opening soon';
   closeDialog(bookingDialog, () => showDialog(document.getElementById('checkoutDialog')));
@@ -315,9 +320,12 @@ document.getElementById('payButton').addEventListener('click', async () => {
           const response = await fetch('/api/verify-payment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payment) }), verified = await response.json();
           if (!response.ok) throw new Error(verified.error || 'Payment confirmation is pending.');
           closeDialog(document.getElementById('checkoutDialog'), () => {
-            document.getElementById('ticketLink').href = `/ticket.html?token=${encodeURIComponent(verified.ticketToken)}`;
+            document.getElementById('ticketLink').href = `/ticket.html?token=${encodeURIComponent(verified.ticketToken)}${paymentTestMode ? '&test=1' : ''}`;
             document.getElementById('bookingReference').textContent = `SCEN-${verified.bookingId.replaceAll('-', '').slice(0, 8).toUpperCase()}`;
-            document.getElementById('ticketEmailStatus').textContent = verified.emailSent ? 'Your QR ticket has been emailed to you.' : 'Keep this page open and save the ticket now. We’ll email the QR as soon as delivery is available.';
+            const successDialog = document.getElementById('ticketSuccessDialog');
+            successDialog.querySelector('h2').textContent = paymentTestMode ? 'Test payment recorded.' : 'You’re on the list.';
+            successDialog.querySelector('p').textContent = paymentTestMode ? 'No real charge was made. This test booking is not valid for event entry.' : 'Your payment is confirmed. Your group ticket is ready.';
+            document.getElementById('ticketEmailStatus').textContent = paymentTestMode ? 'Test mode: no ticket email will be sent.' : verified.emailSent ? 'Your QR ticket has been emailed to you.' : 'Keep this page open and save the ticket now. We’ll email the QR as soon as delivery is available.';
             showDialog(document.getElementById('ticketSuccessDialog'));
           });
         } catch (verifyError) { error.textContent = verifyError.message; error.hidden = false; button.disabled = false; setCheckoutStep('review'); }
@@ -368,6 +376,7 @@ updateGuestDetails();
 renderEvents();
 fetch('/api/event-config').then(response => response.json()).then(config => {
   salesEnabled = Boolean(config.salesEnabled);
+  paymentTestMode = Boolean(config.testMode);
   if (config.event?.passes?.length) {
     const event = events.find(item => item.id === config.event.id);
     if (event) event.ticketTypes = config.event.passes.map(pass => ({ id: pass.id, name: pass.name, price: pass.price }));
