@@ -20,6 +20,7 @@ if (!guestDetails || typeof guestDetails.name !== 'string' || !guestDetails.name
 let activeEvent = null;
 let activeTicketType = null;
 let salesEnabled = false;
+let checkoutStep = 'details';
 
 function artwork() { return '<img class="event-art photo-art" src="assets/events/scenora-new-year-night-party.jpg" alt="Scenora New Year Night Party" />'; }
 
@@ -43,8 +44,11 @@ function updateTicketTotal() {
   if (!activeEvent) return;
   const pass = getTicketTypes(activeEvent).find(item => item.id === activeTicketType) || getTicketTypes(activeEvent)[0];
   document.getElementById('dialogPrice').textContent = pass.price == null ? 'Price TBA' : formatRupees(pass.price);
-  document.getElementById('checkoutButton').disabled = !salesEnabled;
   document.getElementById('salesNote').textContent = salesEnabled ? 'One pass includes one group QR. Add your group size at checkout.' : 'Bookings opening soon. Follow Scenora for updates.';
+  const payButton = document.getElementById('payButton');
+  if (payButton) { payButton.disabled = !salesEnabled; payButton.innerHTML = salesEnabled ? 'Pay securely <span>→</span>' : 'Sales opening soon'; }
+  const salesClosedNote = document.getElementById('salesClosedNote');
+  if (salesClosedNote) salesClosedNote.hidden = salesEnabled;
 }
 function updateGuestDetails() {
   const label = document.getElementById('signInLabel');
@@ -78,7 +82,7 @@ function showNotice(title, copy) {
 }
 
 function openCheckout() {
-  if (!activeEvent || !salesEnabled) return;
+  if (!activeEvent) return;
   const pass = getTicketTypes(activeEvent).find(item => item.id === activeTicketType) || getTicketTypes(activeEvent)[0];
   document.getElementById('checkoutEventTitle').textContent = activeEvent.title;
   document.getElementById('checkoutEventMeta').textContent = `${activeEvent.date} · ${pass.name} · ${activeEvent.venue}`;
@@ -89,7 +93,25 @@ function openCheckout() {
   const form = document.getElementById('checkoutForm');
   form.elements.name.value = guestDetails?.name || '';
   form.elements.email.value = guestDetails?.email || '';
+  setCheckoutStep('details');
+  document.getElementById('checkoutError').hidden = true;
+  document.getElementById('salesClosedNote').hidden = salesEnabled;
+  document.getElementById('payButton').disabled = !salesEnabled;
+  document.getElementById('payButton').innerHTML = salesEnabled ? 'Pay securely <span>→</span>' : 'Sales opening soon';
   closeDialog(bookingDialog, () => showDialog(document.getElementById('checkoutDialog')));
+}
+
+function setCheckoutStep(step) {
+  checkoutStep = step;
+  document.getElementById('checkoutDetailsStep').hidden = step !== 'details';
+  document.getElementById('checkoutReviewStep').hidden = step === 'details';
+  document.querySelectorAll('[data-checkout-step]').forEach(item => {
+    const active = item.dataset.checkoutStep === step;
+    const done = step === 'payment' ? ['details', 'review'].includes(item.dataset.checkoutStep) : ['details', 'review'].indexOf(item.dataset.checkoutStep) < ['details', 'review'].indexOf(step);
+    item.classList.toggle('current', active);
+    item.classList.toggle('complete', done);
+    if (active) item.setAttribute('aria-current', 'step'); else item.removeAttribute('aria-current');
+  });
 }
 
 function updateNav(id) {
@@ -268,13 +290,27 @@ document.getElementById('clearGuest').addEventListener('click', () => {
 });
 document.getElementById('checkoutForm').addEventListener('submit', event => {
   event.preventDefault();
-  const form = event.currentTarget, data = new FormData(form), button = document.getElementById('payButton'), error = document.getElementById('checkoutError');
-  error.hidden = true; button.disabled = true; button.textContent = 'Preparing secure checkout…';
+  const form = event.currentTarget;
+  if (!form.reportValidity()) return;
+  const data = new FormData(form);
+  guestDetails = { name: String(data.get('name')).trim(), email: String(data.get('email')).trim() };
+  document.getElementById('reviewName').textContent = guestDetails.name;
+  document.getElementById('reviewEmail').textContent = guestDetails.email;
+  document.getElementById('reviewPhone').textContent = String(data.get('phone')).trim();
+  document.getElementById('reviewGroup').textContent = `${Number(data.get('guestCount'))} ${Number(data.get('guestCount')) === 1 ? 'person' : 'people'} · one QR`;
+  document.getElementById('checkoutError').hidden = true;
+  setCheckoutStep('review');
+});
+document.getElementById('editBookingDetails').addEventListener('click', () => setCheckoutStep('details'));
+document.getElementById('payButton').addEventListener('click', async () => {
+  if (!salesEnabled || checkoutStep !== 'review') return;
+  const form = document.getElementById('checkoutForm'), data = new FormData(form), button = document.getElementById('payButton'), error = document.getElementById('checkoutError');
+  error.hidden = true; button.disabled = true; button.textContent = 'Preparing secure checkout…'; setCheckoutStep('payment');
   fetch('/api/create-order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: data.get('name'), email: data.get('email'), phone: data.get('phone'), guestCount: Number(data.get('guestCount')), passType: activeTicketType, quantity: 1 }) })
     .then(async response => { const result = await response.json(); if (!response.ok) throw new Error(result.error || 'Could not start checkout.'); return result; })
     .then(async order => {
       if (!window.Razorpay) await new Promise((resolve, reject) => { const script = document.createElement('script'); script.src = 'https://checkout.razorpay.com/v1/checkout.js'; script.onload = resolve; script.onerror = () => reject(new Error('Secure checkout could not load.')); document.head.append(script); });
-      new Razorpay({ key: order.key, order_id: order.orderId, amount: order.amount, currency: order.currency, name: 'Scenora', description: activeEvent.title, prefill: { name: order.name, email: order.email, contact: order.phone }, theme: { color: '#f49b84' }, modal: { ondismiss: () => { button.disabled = false; button.innerHTML = 'Pay securely <span>→</span>'; } }, handler: async payment => {
+      new Razorpay({ key: order.key, order_id: order.orderId, amount: order.amount, currency: order.currency, name: 'Scenora', description: activeEvent.title, prefill: { name: order.name, email: order.email, contact: order.phone }, theme: { color: '#f49b84' }, modal: { ondismiss: () => { button.disabled = false; button.innerHTML = 'Pay securely <span>→</span>'; setCheckoutStep('review'); } }, handler: async payment => {
         try {
           const response = await fetch('/api/verify-payment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payment) }), verified = await response.json();
           if (!response.ok) throw new Error(verified.error || 'Payment confirmation is pending.');
@@ -284,11 +320,11 @@ document.getElementById('checkoutForm').addEventListener('submit', event => {
             document.getElementById('ticketEmailStatus').textContent = verified.emailSent ? 'Your QR ticket has been emailed to you.' : 'Keep this page open and save the ticket now. We’ll email the QR as soon as delivery is available.';
             showDialog(document.getElementById('ticketSuccessDialog'));
           });
-        } catch (verifyError) { error.textContent = verifyError.message; error.hidden = false; }
+        } catch (verifyError) { error.textContent = verifyError.message; error.hidden = false; button.disabled = false; setCheckoutStep('review'); }
       } }).open();
     })
-    .catch(orderError => { error.textContent = orderError.message; error.hidden = false; })
-    .finally(() => { button.disabled = false; button.innerHTML = 'Pay securely <span>→</span>'; });
+    .catch(orderError => { error.textContent = orderError.message; error.hidden = false; button.disabled = false; setCheckoutStep('review'); })
+    .finally(() => { if (salesEnabled && checkoutStep !== 'payment') { button.disabled = false; button.innerHTML = 'Pay securely <span>→</span>'; } });
 });
 document.querySelectorAll('[data-notice-title]').forEach(link => link.addEventListener('click', event => {
   event.preventDefault();
