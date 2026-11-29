@@ -5,14 +5,15 @@ function response(statusCode, body, extra = {}) {
 }
 function parse(event) { try { return JSON.parse(event.body || '{}'); } catch { return {}; } }
 function env() {
-  const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET, RESEND_API_KEY, TICKET_EMAIL_FROM, PUBLIC_SITE_URL } = process.env;
-  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) throw new Error('Booking service is not configured.');
-  return { url: SUPABASE_URL.replace(/\/$/, ''), service: SUPABASE_SERVICE_ROLE_KEY, keyId: RAZORPAY_KEY_ID, keySecret: RAZORPAY_KEY_SECRET, webhookSecret: RAZORPAY_WEBHOOK_SECRET, resendKey: RESEND_API_KEY, emailFrom: TICKET_EMAIL_FROM, siteUrl: PUBLIC_SITE_URL?.replace(/\/$/, '') };
+  const { SUPABASE_URL, SUPABASE_SECRET_KEY, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_PUBLISHABLE_KEY, SUPABASE_ANON_KEY, RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET, RESEND_API_KEY, TICKET_EMAIL_FROM, PUBLIC_SITE_URL } = process.env;
+  const secret = SUPABASE_SECRET_KEY || SUPABASE_SERVICE_ROLE_KEY;
+  if (!SUPABASE_URL || !secret) throw new Error('Booking service is not configured.');
+  return { url: SUPABASE_URL.replace(/\/$/, ''), service: secret, publishable: SUPABASE_PUBLISHABLE_KEY || SUPABASE_ANON_KEY, keyId: RAZORPAY_KEY_ID, keySecret: RAZORPAY_KEY_SECRET, webhookSecret: RAZORPAY_WEBHOOK_SECRET, resendKey: RESEND_API_KEY, emailFrom: TICKET_EMAIL_FROM, siteUrl: PUBLIC_SITE_URL?.replace(/\/$/, '') };
 }
 async function db(path, options = {}) {
   const cfg = env();
   const result = await fetch(`${cfg.url}/rest/v1/${path}`, {
-    ...options, headers: { apikey: cfg.service, Authorization: `Bearer ${cfg.service}`, 'Content-Type': 'application/json', ...(options.headers || {}) }
+    ...options, headers: { apikey: cfg.service, 'Content-Type': 'application/json', ...(options.headers || {}) }
   });
   const text = await result.text();
   let data; try { data = text ? JSON.parse(text) : null; } catch { data = text; }
@@ -29,7 +30,8 @@ async function adminUser(event) {
   const token = (event.headers?.authorization || '').replace(/^Bearer\s+/i, '');
   if (!token) return null;
   const cfg = env();
-  const userRes = await fetch(`${cfg.url}/auth/v1/user`, { headers: { apikey: cfg.service, Authorization: `Bearer ${token}` } });
+  if (!cfg.publishable) return null;
+  const userRes = await fetch(`${cfg.url}/auth/v1/user`, { headers: { apikey: cfg.publishable, Authorization: `Bearer ${token}` } });
   if (!userRes.ok) return null;
   const user = await userRes.json();
   const admins = await db(`organizers?user_id=eq.${encodeURIComponent(user.id)}&select=user_id`);

@@ -20,8 +20,8 @@ Scenora is an event booking site focused on Hyderabad, starting with the Decembe
 5. In Netlify Site configuration → Environment variables, set:
 
    - `SUPABASE_URL`
-   - `SUPABASE_ANON_KEY`
-   - `SUPABASE_SERVICE_ROLE_KEY` (private; server functions only)
+   - `SUPABASE_PUBLISHABLE_KEY` (public client key for organizer sign-in)
+   - `SUPABASE_SECRET_KEY` (private; server functions only)
    - `RAZORPAY_KEY_ID`
    - `RAZORPAY_KEY_SECRET` (private; server functions only)
    - `RAZORPAY_WEBHOOK_SECRET` (private; server functions only)
@@ -47,8 +47,8 @@ Scenora is an event booking site focused on Hyderabad, starting with the Decembe
 
 ## Important setup details
 
-- Netlify Functions use the Supabase service role key, which bypasses row-level security. Keep it only in Netlify environment variables. Never put it in browser JavaScript.
-- The Supabase anon key is public and used only to sign organizers in. Organizer authorization is checked again by server functions.
+- Netlify Functions use the Supabase secret key, which bypasses row-level security. Keep it only in Netlify environment variables. Never put it in browser JavaScript. The older `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_ANON_KEY` names are accepted for compatibility.
+- The Supabase publishable key is public and used only to sign organizers in. Organizer authorization is checked again by server functions.
 - Configure Razorpay webhook delivery after deploying so delayed payment confirmation still issues a valid ticket.
 - Customers receive a booking reference and QR link in checkout and an email confirmation through Resend. Resend idempotency keys prevent the payment callback and webhook from sending duplicate ticket emails. Refunds, customer accounts, and multi-event administration are not included yet.
 - Before live sales, review event rules, cancellation/refund terms, privacy copy, age restrictions, local event permissions, GST/tax handling, and Razorpay account onboarding for the organizer.
