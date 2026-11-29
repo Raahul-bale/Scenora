@@ -1,0 +1,18 @@
+const { response, parse, env, rpc } = require('./_shared');
+exports.handler = async event => {
+  if (event.httpMethod !== 'POST') return response(405, { error: 'Method not allowed.' }, { Allow: 'POST' });
+  const body = parse(event);
+  const name = String(body.name || '').trim(), email = String(body.email || '').trim().toLowerCase(), phone = String(body.phone || '').trim();
+  const passType = String(body.passType || ''), quantity = Number(body.quantity || 1), guestCount = Number(body.guestCount || 1);
+  if (name.length < 2 || name.length > 60 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^[0-9+ ()-]{8,16}$/.test(phone) || !['general','vip','vvip'].includes(passType) || quantity !== 1 || !Number.isInteger(guestCount) || guestCount < 1 || guestCount > 30) return response(400, { error: 'Check your name, email, mobile number and group size.' });
+  try {
+    const cfg = env(); if (!cfg.keyId || !cfg.keySecret) return response(503, { error: 'Checkout is not configured yet.' });
+    const [hold] = await rpc('reserve_pass', { eid: 'year-end', pid: passType, qty: quantity, guests: guestCount, pname: name, pemail: email, pphone: phone });
+    const orderRes = await fetch('https://api.razorpay.com/v1/orders', { method: 'POST', headers: { Authorization: `Basic ${Buffer.from(`${cfg.keyId}:${cfg.keySecret}`).toString('base64')}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: hold.amount_paise, currency: 'INR', receipt: String(hold.booking_id).replaceAll('-', '').slice(0, 40), notes: { booking_id: hold.booking_id } }) });
+    const order = await orderRes.json();
+    if (!orderRes.ok) { await rpc('release_booking', { bid: hold.booking_id }).catch(() => {}); return response(502, { error: 'Payment provider could not create checkout. Please try again.' }); }
+    try { await rpc('set_booking_order', { bid: hold.booking_id, oid: order.id }); }
+    catch (error) { await rpc('release_booking', { bid: hold.booking_id }).catch(() => {}); throw error; }
+    return response(200, { key: cfg.keyId, orderId: order.id, amount: order.amount, currency: order.currency, bookingId: hold.booking_id, name, email, phone });
+  } catch (error) { return response(400, { error: error.message || 'Could not start checkout.' }); }
+};

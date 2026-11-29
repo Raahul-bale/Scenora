@@ -1,26 +1,56 @@
 # Scenora
 
-Scenora is a responsive event-discovery and booking-flow prototype for Indian events.
+Scenora is an event booking site for the December 31, 2026 Mumbai event. It includes a public event page, single group pass checkout, Razorpay payment verification, private QR ticket pages, and an organizer dashboard for bookings and one-time door check-in.
 
-## Run locally
+## Current behavior
 
-Open `index.html` in a modern browser. Google Fonts and GSAP load from external CDNs, so an internet connection is needed for the custom fonts and animations. The page remains usable without them.
+- General, VIP, and VVIP passes are priced at ₹900, ₹1,200, and ₹1,800.
+- Each booking creates one pass and one QR for a group of 1–30 people.
+- Inventory is reserved in Postgres while a 10-minute payment window is open.
+- Razorpay orders are created on the server. Payment signatures are checked on the server; Razorpay webhooks provide a second confirmation path.
+- Admin sign-in uses Supabase Auth. Only user IDs listed in `public.organizers` can see bookings or check guests in.
+- Sales remain **closed** until pass capacities and credentials are configured.
 
-## Current prototype features
+## Configure the backend
 
-- Event discovery with search, date, category, and city filters
-- Event detail dialog with ticket quantity selection
-- Saved events and guest details stored in the current browser
-- Responsive layouts and GSAP motion, including reduced-motion support
-- Booking form preview
+1. Create a Supabase project and run [`supabase/schema.sql`](supabase/schema.sql) in its SQL Editor. The schema seeds the event and three pass types with `sales_enabled=false` and no capacities.
+2. Create a Supabase Auth user for each organizer, then add the user UUID in SQL: `insert into public.organizers(user_id) values ('AUTH_USER_UUID');`.
+3. In Razorpay, create API keys and a webhook pointing to `https://YOUR_SITE/.netlify/functions/razorpay-webhook`. Subscribe to `payment.captured`; set a webhook secret.
+4. In Netlify Site configuration → Environment variables, set:
 
-Event information is sample content. Guest details are not verified and stay in local browser storage. Checkout is not connected to a payment provider; the prototype does not charge customers or issue valid tickets.
+   - `SUPABASE_URL`
+   - `SUPABASE_ANON_KEY`
+   - `SUPABASE_SERVICE_ROLE_KEY` (private; server functions only)
+   - `RAZORPAY_KEY_ID`
+   - `RAZORPAY_KEY_SECRET` (private; server functions only)
+   - `RAZORPAY_WEBHOOK_SECRET` (private; server functions only)
 
-## Publish with Netlify
+5. Set each pass capacity and open the event only after the venue allotment is confirmed. For example, replace the capacities below with the actual amounts before running:
 
-1. Push this repository to GitHub.
-2. In Netlify, choose **Add new site** → **Import an existing project** and connect the `Raahul-bale/Scenora` repository.
-3. Use the repository root as the publish directory. There is no build command for this static prototype.
-4. Deploy, then add a custom domain in Netlify when one is available.
+   ```sql
+   update public.pass_types set capacity = 100 where id = 'general';
+   update public.pass_types set capacity = 30 where id = 'vip';
+   update public.pass_types set capacity = 10 where id = 'vvip';
+   update public.events set sales_enabled = true where id = 'year-end';
+   ```
 
-Real customer accounts, payment processing, booking records, QR tickets, and organizer administration need a secure backend and payment-provider setup before ticket sales begin.
+   The amounts shown above are examples only. Keep `sales_enabled=false` until every tier has an approved capacity and Razorpay is ready to accept payments.
+
+6. Deploy the repository to Netlify. `netlify.toml` publishes the site and maps `/api/*` to server functions. Use `netlify dev` for local development; opening `index.html` directly will not run APIs.
+7. Organizer operations are at `/admin.html`. Use the Supabase Auth login account that was added to `public.organizers`. The device camera needs HTTPS permission for QR scanning; manual ticket token entry is available if scanning is unavailable.
+
+## Important setup details
+
+- Netlify Functions use the Supabase service role key, which bypasses row-level security. Keep it only in Netlify environment variables. Never put it in browser JavaScript.
+- The Supabase anon key is public and used only to sign organizers in. Organizer authorization is checked again by server functions.
+- Configure Razorpay webhook delivery after deploying so delayed payment confirmation still issues a valid ticket.
+- Customers receive the ticket link in the successful checkout screen. Email delivery, refunds, customer accounts, and multi-event administration are not included yet.
+- Before live sales, review event rules, cancellation/refund terms, privacy copy, age restrictions, local event permissions, GST/tax handling, and Razorpay account onboarding for the organizer.
+
+## Main files
+
+- `index.html`, `styles.css`, `app.js` — public event discovery and checkout.
+- `netlify/functions/` — server checkout, payment verification, ticket lookup, and organizer endpoints.
+- `supabase/schema.sql` — database schema, seeded event, stock reservation and check-in transactions.
+- `ticket.html`, `ticket.js` — mobile-friendly QR ticket.
+- `admin.html`, `admin.js` — organizer bookings and entrance check-in.

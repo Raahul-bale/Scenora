@@ -19,7 +19,7 @@ let guestDetails = readStorage('scenora-guest', null);
 if (!guestDetails || typeof guestDetails.name !== 'string' || !guestDetails.name.trim() || typeof guestDetails.email !== 'string' || !guestDetails.email.trim()) guestDetails = null;
 let activeEvent = null;
 let activeTicketType = null;
-let ticketQuantity = 1;
+let salesEnabled = false;
 
 function artwork() { return '<img class="event-art photo-art" src="assets/events/scenora-new-year-night-party.jpg" alt="Scenora New Year Night Party" />'; }
 
@@ -42,10 +42,9 @@ function getTicketTypes(event) {
 function updateTicketTotal() {
   if (!activeEvent) return;
   const pass = getTicketTypes(activeEvent).find(item => item.id === activeTicketType) || getTicketTypes(activeEvent)[0];
-  document.getElementById('dialogPrice').textContent = pass.price == null ? 'Price TBA' : `${formatRupees(pass.price * ticketQuantity)} total`;
-  document.getElementById('ticketQuantity').textContent = ticketQuantity;
-  document.getElementById('ticketMinus').disabled = ticketQuantity <= 1;
-  document.getElementById('ticketPlus').disabled = ticketQuantity >= 10;
+  document.getElementById('dialogPrice').textContent = pass.price == null ? 'Price TBA' : formatRupees(pass.price);
+  document.getElementById('checkoutButton').disabled = !salesEnabled;
+  document.getElementById('salesNote').textContent = salesEnabled ? 'One pass includes one group QR. Add your group size at checkout.' : 'Bookings opening soon. Follow Scenora for updates.';
 }
 function updateGuestDetails() {
   const label = document.getElementById('signInLabel');
@@ -63,7 +62,7 @@ function updateGuestDetails() {
     clearButton.hidden = false;
     document.querySelector('#guestForm button[type="submit"]').textContent = 'Update guest details';
   } else {
-    label.textContent = 'Sign in';
+    label.textContent = 'Guest details';
     heading.textContent = 'Come as you are.';
     copy.textContent = 'Save your name on this device for a smoother guest booking preview.';
     nameInput.value = '';
@@ -79,11 +78,11 @@ function showNotice(title, copy) {
 }
 
 function openCheckout() {
-  if (!activeEvent) return;
+  if (!activeEvent || !salesEnabled) return;
   const pass = getTicketTypes(activeEvent).find(item => item.id === activeTicketType) || getTicketTypes(activeEvent)[0];
   document.getElementById('checkoutEventTitle').textContent = activeEvent.title;
-  document.getElementById('checkoutEventMeta').textContent = `${activeEvent.date} · ${pass.name} × ${ticketQuantity} · ${activeEvent.venue}`;
-  document.getElementById('checkoutTotal').textContent = pass.price == null ? 'Price to be announced' : `${formatRupees(pass.price * ticketQuantity)} total`;
+  document.getElementById('checkoutEventMeta').textContent = `${activeEvent.date} · ${pass.name} · ${activeEvent.venue}`;
+  document.getElementById('checkoutTotal').textContent = pass.price == null ? 'Price to be announced' : `${formatRupees(pass.price)} total`;
   const checkoutMapLink = document.getElementById('checkoutMapLink');
   checkoutMapLink.hidden = !activeEvent.mapUrl;
   if (activeEvent.mapUrl) checkoutMapLink.href = activeEvent.mapUrl;
@@ -200,7 +199,6 @@ function openEvent(id) {
   const event = events.find(item => item.id === id);
   if (!event) return;
   activeEvent = event;
-  ticketQuantity = 1;
   const ticketTypes = getTicketTypes(event);
   activeTicketType = ticketTypes[0].id;
   document.getElementById('ticketOptions').innerHTML = ticketTypes.map((pass, index) => `<button type="button" class="ticket-option${index === 0 ? ' selected' : ''}" data-ticket-type="${pass.id}" aria-pressed="${index === 0}"><span><strong>${pass.name}</strong><small>Event entry pass</small></span><strong>${pass.price == null ? 'Price TBA' : formatRupees(pass.price)}</strong></button>`).join('');
@@ -255,8 +253,6 @@ document.getElementById('ticketOptions').addEventListener('click', event => {
   });
   updateTicketTotal();
 });
-document.getElementById('ticketMinus').addEventListener('click', () => { ticketQuantity = Math.max(1, ticketQuantity - 1); updateTicketTotal(); });
-document.getElementById('ticketPlus').addEventListener('click', () => { ticketQuantity = Math.min(10, ticketQuantity + 1); updateTicketTotal(); });
 document.getElementById('guestForm').addEventListener('submit', event => {
   event.preventDefault();
   const data = new FormData(event.currentTarget);
@@ -272,7 +268,22 @@ document.getElementById('clearGuest').addEventListener('click', () => {
 });
 document.getElementById('checkoutForm').addEventListener('submit', event => {
   event.preventDefault();
-  closeDialog(document.getElementById('checkoutDialog'), () => showNotice('Payment isn’t connected yet', 'No payment was taken and no ticket was issued. Connect Scenora to a payment provider to accept real bookings.'));
+  const form = event.currentTarget, data = new FormData(form), button = document.getElementById('payButton'), error = document.getElementById('checkoutError');
+  error.hidden = true; button.disabled = true; button.textContent = 'Preparing secure checkout…';
+  fetch('/api/create-order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: data.get('name'), email: data.get('email'), phone: data.get('phone'), guestCount: Number(data.get('guestCount')), passType: activeTicketType, quantity: 1 }) })
+    .then(async response => { const result = await response.json(); if (!response.ok) throw new Error(result.error || 'Could not start checkout.'); return result; })
+    .then(async order => {
+      if (!window.Razorpay) await new Promise((resolve, reject) => { const script = document.createElement('script'); script.src = 'https://checkout.razorpay.com/v1/checkout.js'; script.onload = resolve; script.onerror = () => reject(new Error('Secure checkout could not load.')); document.head.append(script); });
+      new Razorpay({ key: order.key, order_id: order.orderId, amount: order.amount, currency: order.currency, name: 'Scenora', description: activeEvent.title, prefill: { name: order.name, email: order.email, contact: order.phone }, theme: { color: '#f49b84' }, modal: { ondismiss: () => { button.disabled = false; button.innerHTML = 'Pay securely <span>→</span>'; } }, handler: async payment => {
+        try {
+          const response = await fetch('/api/verify-payment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payment) }), verified = await response.json();
+          if (!response.ok) throw new Error(verified.error || 'Payment confirmation is pending.');
+          closeDialog(document.getElementById('checkoutDialog'), () => { document.getElementById('ticketLink').href = `/ticket.html?token=${encodeURIComponent(verified.ticketToken)}`; showDialog(document.getElementById('ticketSuccessDialog')); });
+        } catch (verifyError) { error.textContent = verifyError.message; error.hidden = false; }
+      } }).open();
+    })
+    .catch(orderError => { error.textContent = orderError.message; error.hidden = false; })
+    .finally(() => { button.disabled = false; button.innerHTML = 'Pay securely <span>→</span>'; });
 });
 document.querySelectorAll('[data-notice-title]').forEach(link => link.addEventListener('click', event => {
   event.preventDefault();
@@ -309,6 +320,14 @@ nav.querySelectorAll('a').forEach(link => link.addEventListener('click', () => {
 updateSavedCount();
 updateGuestDetails();
 renderEvents();
+fetch('/api/event-config').then(response => response.json()).then(config => {
+  salesEnabled = Boolean(config.salesEnabled);
+  if (config.event?.passes?.length) {
+    const event = events.find(item => item.id === config.event.id);
+    if (event) event.ticketTypes = config.event.passes.map(pass => ({ id: pass.id, name: pass.name, price: pass.price }));
+  }
+  if (activeEvent) updateTicketTotal();
+}).catch(() => { salesEnabled = false; });
 if (canAnimate) {
   const intro = gsap.timeline({ defaults: { ease: 'power3.out' } });
   intro.from('.site-header', { y: -14, opacity: 0, duration: .48 })

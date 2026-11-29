@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#17151c" />
+  <title>Scenora Organizer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root{font-family:'DM Sans',sans-serif;color:#231f27;background:#f5f1ed;font-synthesis:none}*{box-sizing:border-box}body{margin:0}.bar{height:68px;background:#17151c;color:white;display:flex;align-items:center;justify-content:space-between;padding:0 max(22px,calc((100% - 1120px)/2))}.brand{font:800 23px Manrope,sans-serif;color:white;text-decoration:none;letter-spacing:-1px}.brand span{color:#ff957b}.wrap{max-width:1120px;margin:42px auto;padding:0 22px}h1,h2{font-family:Manrope,sans-serif;letter-spacing:-1.5px}h1{font-size:clamp(30px,5vw,46px);margin:8px 0}.muted{color:#78737d}.panel{background:white;border:1px solid #e8e1db;border-radius:14px;padding:22px;margin:22px 0}.row{display:flex;gap:12px;flex-wrap:wrap}input,button{font:inherit}input{width:100%;padding:13px;border:1px solid #ddd5cf;border-radius:8px;margin:6px 0 15px}button{border:0;border-radius:999px;background:#ff957b;padding:12px 19px;font-weight:700;cursor:pointer}.dark{background:#211d25;color:white}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.stat{background:#f8f5f2;border-radius:10px;padding:17px}.stat b{display:block;font:700 25px Manrope}.scanner{width:100%;max-width:470px;margin:14px auto;border-radius:12px;overflow:hidden}table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:left;border-bottom:1px solid #eee;padding:12px 8px}th{color:#827b85}.ok{color:#23784a}.bad{color:#a32929}#message{margin:12px 0;font-weight:600}@media(max-width:650px){.stats{grid-template-columns:repeat(2,1fr)}.wrap{margin:24px auto}.panel{padding:16px;overflow:auto}table{min-width:640px}}
+  </style>
+</head>
+<body>
+  <header class="bar"><a class="brand" href="/">scenora<span>.</span></a><button class="dark" id="signOut" hidden>Sign out</button></header>
+  <main class="wrap">
+    <p class="muted">ORGANIZER WORKSPACE · MUMBAI</p><h1>Event operations</h1><p class="muted">Manage New Year’s Eve bookings and admit guests with a one-time QR scan.</p>
+    <section class="panel" id="loginPanel"><h2>Organizer sign in</h2><p class="muted">Use the Supabase account added to the event organizer list.</p><form id="loginForm"><label>Email<input name="email" type="email" required autocomplete="username" /></label><label>Password<input name="password" type="password" required autocomplete="current-password" /></label><button type="submit">Sign in</button></form></section>
+    <div id="dashboard" hidden>
+      <section class="stats"><div class="stat">Paid bookings<b id="paidCount">0</b></div><div class="stat">Guests expected<b id="guestCount">0</b></div><div class="stat">Checked in<b id="checkedCount">0</b></div><div class="stat">Pending payment<b id="pendingCount">0</b></div></section>
+      <section class="panel"><h2>Door check-in</h2><p class="muted">Scan a guest’s QR or paste its ticket link token. Each ticket can be used once.</p><div id="reader" class="scanner"></div><form id="scanForm" class="row"><input name="token" placeholder="Ticket token" aria-label="Ticket token" required style="flex:1;min-width:220px"/><button type="submit">Check in guest</button></form><div id="message" aria-live="polite"></div></section>
+      <section class="panel"><h2>Bookings</h2><div style="overflow:auto"><table><thead><tr><th>Guest</th><th>Pass</th><th>Group</th><th>Amount</th><th>Status</th><th>Check-in</th></tr></thead><tbody id="bookingRows"></tbody></table></div></section>
+    </div>
+    <p id="pageError" class="bad" role="alert"></p>
+  </main>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
